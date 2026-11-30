@@ -15,7 +15,7 @@ TrashNet, drop them into data/raw/<class_name>/*.jpg using the same
 it will split+organize whatever is in data/raw/.
 """
 import argparse
-import random
+import hashlib
 import shutil
 import subprocess
 import zipfile
@@ -65,19 +65,42 @@ def collect_raw(raw_dir: Path) -> dict[str, list[Path]]:
     return by_class
 
 
+def group_key(path: Path) -> str:
+    """Photos from capture.py are named cap_<session>-<item>_<shot>.jpg. All
+    shots of one physical item share a group, so they land in the same split.
+    Otherwise near-identical shots of the same can would sit in both train
+    and test, and the test score would look better than the model really is.
+    Every other image (e.g. TrashNet) is its own group."""
+    if path.stem.startswith("cap_") and "_" in path.stem[4:]:
+        return path.stem.rsplit("_", 1)[0]
+    return path.stem
+
+
+def assign_split(key: str, seed: int) -> str:
+    """Deterministic split from a hash of the image's group key. Adding new
+    photos later never moves an existing image to a different split, so
+    nothing the model trained on can drift into test between runs, and
+    accuracy numbers stay comparable as the dataset grows."""
+    h = int(hashlib.md5(f"{seed}:{key}".encode()).hexdigest(), 16) / 16**32
+    cumulative = 0.0
+    for name, ratio in SPLIT_RATIOS.items():
+        cumulative += ratio
+        if h < cumulative:
+            return name
+    return "test"
+
+
 def split_and_copy(by_class: dict[str, list[Path]], out_dir: Path, seed: int = 42):
-    random.seed(seed)
+    # Start from clean split folders every time. Re-running into existing
+    # folders would leave old copies behind, so an image could end up in
+    # both train and test after a re-split.
+    for split_name in SPLIT_RATIOS:
+        shutil.rmtree(out_dir / split_name, ignore_errors=True)
+
     for cls, imgs in by_class.items():
-        imgs = imgs.copy()
-        random.shuffle(imgs)
-        n = len(imgs)
-        n_train = int(n * SPLIT_RATIOS["train"])
-        n_val = int(n * SPLIT_RATIOS["val"])
-        splits = {
-            "train": imgs[:n_train],
-            "val": imgs[n_train : n_train + n_val],
-            "test": imgs[n_train + n_val :],
-        }
+        splits = {name: [] for name in SPLIT_RATIOS}
+        for p in imgs:
+            splits[assign_split(f"{cls}/{group_key(p)}", seed)].append(p)
         for split_name, split_imgs in splits.items():
             dest_dir = out_dir / split_name / cls
             dest_dir.mkdir(parents=True, exist_ok=True)
@@ -111,8 +134,10 @@ def main():
         for cls in TARGET_CLASSES:
             src_cls_dir = resized_dir / cls
             dest_cls_dir = raw_dir / cls
-            if src_cls_dir.exists() and not dest_cls_dir.exists():
-                shutil.copytree(src_cls_dir, dest_cls_dir)
+            # dirs_exist_ok: merge into the folder even if capture.py already
+            # created it, instead of silently skipping TrashNet for that class.
+            if src_cls_dir.exists():
+                shutil.copytree(src_cls_dir, dest_cls_dir, dirs_exist_ok=True)
         print(f"TrashNet images copied into {raw_dir}")
         print(
             "NOTE: TrashNet is lab photos on a white board, not real bin/curbside "
