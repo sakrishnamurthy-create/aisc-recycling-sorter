@@ -150,6 +150,36 @@ which bin each item routes to). If Micah gets a physical sorter working,
 it's designed to be swapped in without touching `infer.py` — see the
 `PhysicalSorter` stub in that file.
 
+## 4. Website (Vercel)
+
+`web/` is a static website version of the demo. The model runs in the
+visitor's browser with ONNX Runtime Web, so there's no server, and camera
+video never leaves the device. It has live camera, video file, and photo
+upload modes, the same center box / smoothing / sort-once logic as
+`infer.py`, animated bins, a sort log, and sliders for the confidence
+threshold and box size. Preprocessing is an exact port of the Pillow
+resize used in training, and was checked to give the same probabilities
+as `infer.py` on 60 test photos.
+
+**Put the trained model on the site** (after `train.py`, on your laptop):
+
+```bash
+python src/export_onnx.py --model models/classifier.pt --out web/public
+git add web/public/model.onnx web/public/classes.json
+git commit -m "Deploy trained model to the website"
+git push
+```
+
+The export checks that the ONNX file matches PyTorch before you deploy it.
+Until a model is committed the site shows a "No model deployed" notice.
+
+**Vercel settings**: import this repo, set **Root Directory** to `web`,
+Framework Preset "Other", no build command. `web/vercel.json` serves the
+`web/public` folder. Every push to `main` redeploys.
+
+**Try it locally**: `python -m http.server 8000 -d web/public`, then open
+http://localhost:8000 (camera access works on localhost and HTTPS only).
+
 ## Repo layout
 
 ```
@@ -159,6 +189,10 @@ src/
   infer.py           # image / webcam / video inference + sorting demo
   capture.py         # collect your own webcam training photos
   sorter_sim.py      # simulated (and stubbed physical) sorting mechanism
+  export_onnx.py     # export the trained model for the website
+web/
+  vercel.json        # Vercel config (Root Directory = web)
+  public/            # the static site: index.html, app.js, logic.js, style.css
 data/                # created by prepare_data.py (gitignored, regenerate locally)
 models/              # trained checkpoints (gitignored — too big for git)
 ```
