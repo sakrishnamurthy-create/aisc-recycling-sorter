@@ -36,14 +36,35 @@ let boxFrac = parseFloat(el.boxSize.value);
 // ---------- Model ----------
 async function loadModel() {
   try {
-    const head = await fetch("model.onnx", { method: "HEAD", cache: "no-store" });
-    if (!head.ok) throw Object.assign(new Error("model.onnx not found"), { missing: true });
+    // Optional model-info.json (written by export_onnx.py): a label for the
+    // model, and, if the file was split into parts, the list of parts.
+    let info = { label: "Model ready", demo: false };
+    try {
+      const r = await fetch("model-info.json", { cache: "no-store" });
+      if (r.ok) info = { ...info, ...(await r.json()) };
+    } catch {}
+    const parts = Array.isArray(info.parts) && info.parts.length ? info.parts : null;
+
+    const head = await fetch(parts ? parts[0] : "model.onnx", { method: "HEAD", cache: "no-store" });
+    if (!head.ok) throw Object.assign(new Error("model not found"), { missing: true });
     classes = await (await fetch("classes.json", { cache: "no-store" })).json();
-    session = await ort.InferenceSession.create("model.onnx", { executionProviders: ["wasm"] });
+
+    let source = "model.onnx";
+    if (parts) { // reassemble the split file byte for byte
+      const bufs = await Promise.all(parts.map(async (p) => {
+        const r = await fetch(p);
+        if (!r.ok) throw new Error(`missing model part ${p}`);
+        return new Uint8Array(await r.arrayBuffer());
+      }));
+      source = new Uint8Array(bufs.reduce((n, b) => n + b.length, 0));
+      let offset = 0;
+      for (const b of bufs) { source.set(b, offset); offset += b.length; }
+    }
+    session = await ort.InferenceSession.create(source, { executionProviders: ["wasm"] });
     live = new LiveClassifier(classes, { confThreshold: threshold });
     buildBars();
     buildBins();
-    setStatus("Model ready", "ready");
+    setStatus(info.label, info.demo ? "ready demo" : "ready");
     el.startCam.disabled = false;
   } catch (err) {
     console.error(err);

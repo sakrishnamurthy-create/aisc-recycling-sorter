@@ -45,6 +45,7 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 6px; font-si
   border: 1px solid var(--line); background: var(--panel); color: var(--muted); white-space: nowrap;
 }
 .chip.ready { color: var(--accent-2); border-color: #1f5a45; }
+.chip.ready.demo { color: #fcd34d; border-color: #78560f; }
 .chip.error { color: #fca5a5; border-color: #7f1d1d; }
 
 /* Layout */
