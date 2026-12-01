@@ -24,6 +24,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="models/classifier.pt", type=Path)
     ap.add_argument("--out", default="web/public", type=Path)
+    ap.add_argument("--label", help="text the website shows for this model (default: from training history)")
+    ap.add_argument("--split-mb", type=float, default=0,
+                    help="also split model.onnx into parts of this many MB (for upload size limits)")
     args = ap.parse_args()
 
     device = torch.device("cpu")
@@ -43,7 +46,35 @@ def main():
         torch.onnx.export(model, dummy, str(onnx_path), **export_kwargs)
 
     (args.out / "classes.json").write_text(json.dumps(classes))
-    print(f"Wrote {onnx_path} ({onnx_path.stat().st_size / 1e6:.1f} MB) and classes.json")
+
+    # model-info.json: what the website shows about this model, taken from
+    # the training history train.py saved next to the checkpoint.
+    info = {"label": "Model ready", "demo": False}
+    hist_path = args.model.with_suffix(".history.json")
+    if hist_path.exists():
+        hist = json.loads(hist_path.read_text())
+        acc = hist.get("test_acc_tta", hist.get("test_acc"))
+        if acc is not None:
+            info["label"] = f"Model ready · {acc:.0%} test accuracy"
+        if hist.get("pretrained") is False or (acc is not None and acc < 0.85):
+            info["demo"] = True
+    if args.label:
+        info["label"] = args.label
+    # Remove parts left over from an earlier split export.
+    for old in args.out.glob("model.onnx.part*"):
+        old.unlink()
+    if args.split_mb:
+        # Split into pieces for upload tools with a per-file size cap. The
+        # website reassembles them byte for byte from the list in model-info.json.
+        data, step = onnx_path.read_bytes(), int(args.split_mb * 1024 * 1024)
+        info["parts"] = []
+        for i in range(0, len(data), step):
+            name = f"model.onnx.part{i // step}"
+            (args.out / name).write_bytes(data[i:i + step])
+            info["parts"].append(name)
+    (args.out / "model-info.json").write_text(json.dumps(info))
+    print(f"Wrote {onnx_path} ({onnx_path.stat().st_size / 1e6:.1f} MB), classes.json, "
+          f"model-info.json ({info['label']})")
     print(f"Classes: {classes}")
 
     # Sanity check: ONNX output must match PyTorch.
