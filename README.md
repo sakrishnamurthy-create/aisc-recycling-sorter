@@ -165,12 +165,16 @@ as `infer.py` on 60 test photos.
 
 ```bash
 python src/export_onnx.py --model models/classifier.pt --out web/public
-git add web/public/model.onnx web/public/classes.json
+git add -A web/public
 git commit -m "Deploy trained model to the website"
 git push
 ```
 
-The export checks that the ONNX file matches PyTorch before you deploy it.
+The export checks that the ONNX file matches PyTorch before you deploy it,
+writes `model-info.json` with the model's test accuracy (shown on the
+site), and removes the split `model.onnx.part*` files of the placeholder
+demo model that's deployed now (62% accuracy, trained from scratch in a
+sandbox without pretrained weights). `git add -A` stages those removals.
 Until a model is committed the site shows a "No model deployed" notice.
 
 **Vercel settings**: import this repo, set **Root Directory** to `web`,
