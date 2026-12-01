@@ -1,8 +1,10 @@
 // Core logic shared by the live camera and photo upload modes.
 // Mirrors src/infer.py so the website behaves the same as the Python demo.
 
+// Default input size (MobileNetV2 from train.py). A model can declare a
+// different one in model-info.json ("input_size"); the resize step is always
+// floor(size * 1.14) then a centered size x size crop, as in training.
 export const IMG_SIZE = 224;
-export const RESIZE_TO = Math.floor(IMG_SIZE * 1.14); // 255, same as infer.py's Resize
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
@@ -14,16 +16,17 @@ export const BIN_MAP = {
 };
 export const UNCERTAIN_BIN = "Uncertain";
 
-// torchvision Resize(255) + CenterCrop(224) geometry for a w x h source:
-// shorter side scaled to 255, longer side floored, then a centered 224 crop
-// (offset rounded half to even, like Python's round()).
-export function resizeCropGeometry(w, h) {
+// torchvision Resize(floor(size*1.14)) + CenterCrop(size) geometry for a
+// w x h source: shorter side scaled, longer side floored, then a centered
+// crop (offset rounded half to even, like Python's round()).
+export function resizeCropGeometry(w, h, size = IMG_SIZE) {
+  const resizeTo = Math.floor(size * 1.14);
   const short = Math.min(w, h);
   const long = Math.max(w, h);
-  const longScaled = Math.floor((RESIZE_TO * long) / short);
-  const rw = w <= h ? RESIZE_TO : longScaled;
-  const rh = w <= h ? longScaled : RESIZE_TO;
-  return { rw, rh, ox: roundHalfEven((rw - IMG_SIZE) / 2), oy: roundHalfEven((rh - IMG_SIZE) / 2) };
+  const longScaled = Math.floor((resizeTo * long) / short);
+  const rw = w <= h ? resizeTo : longScaled;
+  const rh = w <= h ? longScaled : resizeTo;
+  return { rw, rh, ox: roundHalfEven((rw - size) / 2), oy: roundHalfEven((rh - size) / 2) };
 }
 
 function roundHalfEven(x) {
@@ -112,15 +115,15 @@ export function resizeBilinearPIL(src, sw, sh, dw, dh) {
   return out;
 }
 
-// Full infer.py transform on raw RGBA pixels: Resize(255) + CenterCrop(224),
+// Full training eval transform on raw RGBA pixels: Resize + CenterCrop,
 // returned as RGB bytes ready for rgbToBatch.
-export function preprocessRGBA(rgba, w, h) {
-  const g = resizeCropGeometry(w, h);
+export function preprocessRGBA(rgba, w, h, size = IMG_SIZE) {
+  const g = resizeCropGeometry(w, h, size);
   const resized = resizeBilinearPIL(rgba, w, h, g.rw, g.rh);
-  const crop = new Uint8Array(IMG_SIZE * IMG_SIZE * 3);
-  for (let y = 0; y < IMG_SIZE; y++) {
+  const crop = new Uint8Array(size * size * 3);
+  for (let y = 0; y < size; y++) {
     const s = ((g.oy + y) * g.rw + g.ox) * 3;
-    crop.set(resized.subarray(s, s + IMG_SIZE * 3), y * IMG_SIZE * 3);
+    crop.set(resized.subarray(s, s + size * 3), y * size * 3);
   }
   return crop;
 }

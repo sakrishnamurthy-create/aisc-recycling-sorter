@@ -1,1 +1,1 @@
-{"label": "Demo model \u00b7 62% accuracy \u00b7 placeholder", "demo": true, "parts": ["model.onnx.part0", "model.onnx.part1", "model.onnx.part2"]}
+{"label": "Demo model \u00b7 76% accuracy", "demo": true, "input_size": 128}
