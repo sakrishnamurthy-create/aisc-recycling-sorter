@@ -161,6 +161,13 @@ threshold and box size. Preprocessing is an exact port of the Pillow
 resize used in training, and was checked to give the same probabilities
 as `infer.py` on 60 test photos.
 
+**Live site**: https://aisc-recycling-sorter.vercel.app (anyone with the link).
+
+**Install it as an app** (works offline after the first open):
+- Chrome or Edge (Mac, Windows, Chromebook): click **Install app** in the page header, or the install icon at the right of the address bar.
+- Safari on Mac: File > Add to Dock.
+- iPhone or iPad: Share > Add to Home Screen. Android: menu > Install app.
+
 **Put the trained model on the site** (after `train.py`, on your laptop):
 
 ```bash
@@ -171,10 +178,10 @@ git push
 ```
 
 The export checks that the ONNX file matches PyTorch before you deploy it,
-writes `model-info.json` with the model's test accuracy (shown on the
-site), and removes the split `model.onnx.part*` files of the placeholder
-demo model that's deployed now (62% accuracy, trained from scratch in a
-sandbox without pretrained weights). `git add -A` stages those removals.
+and writes `model-info.json` with the model's test accuracy (shown on the
+site). It replaces the placeholder deployed now: a small CNN trained from
+scratch in a sandbox without pretrained weights (76% test accuracy,
+labeled "Demo model" on the page).
 Until a model is committed the site shows a "No model deployed" notice.
 
 **Vercel settings**: import this repo, set **Root Directory** to `web`,
