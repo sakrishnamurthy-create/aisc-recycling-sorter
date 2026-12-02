@@ -190,7 +190,7 @@ select {
 .log .meta { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .log .empty-row { color: var(--faint); }
 
-.foot { max-width: 1140px; margin: 0 auto; padding: 6px 24px 36px; color: var(--muted); font-size: 13px; }
+.foot { max-width: 1140px; margin: 0 auto; padding: 6px 24px 36px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
 /* Toasts: transitions, not keyframes, so they retarget smoothly; exit faster than enter */
 .toasts {
