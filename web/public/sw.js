@@ -1,9 +1,9 @@
 // Service worker: lets the installed app open and run offline.
 // Network first, so a new deploy (new model, new code) shows up as soon as
 // the app is online. The cache is only the fallback.
-const CACHE = "sorter-v1";
+const CACHE = "sorter-v2";
 const SHELL = ["./", "index.html", "style.css", "app.js", "logic.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
-const RUNTIME_HOSTS = ["cdn.jsdelivr.net"]; // ONNX Runtime Web
+const RUNTIME_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"]; // ONNX Runtime Web
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
     const key = url.origin === self.location.origin ? url.pathname : req.url; // ignore cache-busting query strings
     try {
       const res = await fetch(req);
-      if (req.method === "GET" && res.ok) cache.put(key, res.clone());
+      if (req.method === "GET" && (res.ok || res.type === "opaque")) cache.put(key, res.clone()); // opaque = Google Fonts CSS
       return res;
     } catch (err) {
       const hit = await cache.match(key);

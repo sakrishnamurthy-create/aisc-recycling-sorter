@@ -3,28 +3,31 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Recycling Sorter · AISC</title>
-  <meta name="description" content="Point a camera at an item and it sorts it into plastic, paper, glass, or metal. Runs on your device." />
-  <meta name="theme-color" content="#fcfcfc" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23171717'/><rect x='9' y='9' width='14' height='14' rx='3' fill='none' stroke='white' stroke-width='2.5'/></svg>" />
+  <title>is it recyclable? · AISC</title>
+  <meta name="description" content="Hold up some trash and we'll tell you which bin it goes in. A UCSD AISC student project." />
+  <meta name="theme-color" content="#f6f2e8" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Sorter" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
-      <span class="brand-name">Recycling Sorter</span>
-      <span class="by">AISC · UC San Diego</span>
+    <div class="title-wrap">
+      <h1>is it <span class="mark">recyclable?</span></h1>
+      <span class="sticker">beta</span>
+      <p class="sub">An AISC project from a few UCSD students. Hold some trash up to the camera and we'll tell you which bin it goes in.</p>
     </div>
     <div class="top-right">
       <div id="modelStatus" class="status" data-kind="loading">
-        <span class="dot"></span><span class="text">Loading model</span>
+        <span class="dot"></span><span class="text">loading model…</span>
       </div>
-      <button id="installBtn" class="btn small" hidden>Install app</button>
+      <button id="installBtn" class="btn small" hidden>install app</button>
     </div>
   </header>
 
@@ -37,8 +40,8 @@
 
       <div id="segmented" class="segmented" role="tablist" aria-label="Input" data-active="live">
         <span class="thumb" aria-hidden="true"></span>
-        <button class="seg active" data-mode="live" role="tab" aria-selected="true">Camera</button>
-        <button class="seg" data-mode="upload" role="tab" aria-selected="false">Photo</button>
+        <button class="seg active" data-mode="live" role="tab" aria-selected="true">camera</button>
+        <button class="seg" data-mode="upload" role="tab" aria-selected="false">photo</button>
       </div>
 
       <div id="liveMode" class="mode">
@@ -46,23 +49,23 @@
           <video id="video" playsinline muted></video>
           <canvas id="overlay"></canvas>
           <div id="stageEmpty" class="empty">
-            <p class="empty-title">Show an item to the camera</p>
-            <p class="empty-body">Hold it inside the frame. It gets sorted once the reading holds steady.</p>
+            <p class="empty-title">hold something up to the camera</p>
+            <p class="empty-body">Keep it inside the corners. Once the guess holds steady for a sec, it gets sorted.</p>
             <div class="actions">
-              <button id="startCam" class="btn primary" disabled>Start camera</button>
-              <label class="btn">
-                Use a video
+              <button id="startCam" class="btn primary" disabled>turn on camera</button>
+              <label class="btn ghost">
+                use a video instead
                 <input id="videoFile" type="file" accept="video/*" hidden />
               </label>
             </div>
           </div>
         </div>
         <div class="under">
-          <span class="hint">Keep the item inside the corners. Plain backgrounds work best.</span>
+          <span class="hint">tip: plain backgrounds and good lighting help a lot</span>
           <span class="under-right">
             <select id="cameraSelect" hidden aria-label="Camera"></select>
             <span id="fps" class="hint num"></span>
-            <button id="stopBtn" class="btn small" hidden>Stop</button>
+            <button id="stopBtn" class="btn small" hidden>stop</button>
           </span>
         </div>
       </div>
@@ -72,50 +75,54 @@
           <input id="photoFile" type="file" accept="image/*" hidden />
           <img id="photo" alt="" hidden />
           <div id="dropEmpty" class="empty">
-            <p class="empty-title">Drop a photo</p>
-            <p class="empty-body">Or click to choose one. One item filling the frame works best.</p>
+            <p class="empty-title">drop a photo here</p>
+            <p class="empty-body">or click to pick one. Works best when the item fills most of the picture.</p>
           </div>
         </label>
-        <div class="under"><span class="hint">Click the photo or drop another to try again.</span></div>
+        <div class="under"><span class="hint">click the photo or drop another one to try again</span></div>
       </div>
     </section>
 
     <aside class="panel">
-      <section class="block">
-        <h2>Reading</h2>
-        <div id="predLabel" class="pred unsure">No item</div>
-        <p id="predStatus" class="pred-status">Waiting for an item</p>
+      <section class="card">
+        <h2>our guess</h2>
+        <div id="predLabel" class="pred unsure">nothing yet</div>
+        <p id="predStatus" class="pred-status">waiting for an item</p>
         <div id="bars" class="bars"></div>
       </section>
 
-      <section class="block">
-        <h2>Bins</h2>
+      <section class="card">
+        <h2>bins</h2>
         <div id="bins" class="bins"></div>
       </section>
 
-      <section class="block">
-        <h2>Settings</h2>
+      <section class="card">
+        <h2>settings</h2>
         <label class="slider">
-          <span>Confidence needed <b id="thrVal" class="num">60%</b></span>
+          <span>how sure before sorting <b id="thrVal" class="num">60%</b></span>
           <input id="threshold" type="range" min="0.4" max="0.95" step="0.05" value="0.6" />
         </label>
         <label class="slider">
-          <span>Frame size <b id="boxVal" class="num">60%</b></span>
+          <span>frame size <b id="boxVal" class="num">60%</b></span>
           <input id="boxSize" type="range" min="0.4" max="0.9" step="0.05" value="0.6" />
         </label>
       </section>
 
-      <section class="block">
-        <div class="block-head">
-          <h2>History</h2>
-          <button id="clearLog" class="link">Clear</button>
+      <section class="card">
+        <div class="card-head">
+          <h2>sorted so far</h2>
+          <button id="clearLog" class="link">clear</button>
         </div>
         <ol id="log" class="log"></ol>
       </section>
     </aside>
   </main>
 
-  <footer class="foot">Runs on your device. Camera video never leaves the browser.</footer>
+  <footer class="foot">
+    made by a team of UCSD students for the AISC product competition ·
+    runs in your browser, your camera feed never leaves your device ·
+    <a href="https://github.com/sakrishnamurthy-create/aisc-recycling-sorter">code on github</a>
+  </footer>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script type="module" src="app.js"></script>

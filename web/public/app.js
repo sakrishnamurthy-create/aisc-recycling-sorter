@@ -38,7 +38,7 @@ async function loadModel() {
   try {
     // Optional model-info.json (written at export): label, input size, and,
     // if the file was split for upload limits, the list of parts.
-    let info = { label: "Model ready", demo: false };
+    let info = { label: "model ready", demo: false };
     try {
       const r = await fetch("model-info.json", { cache: "no-store" });
       if (r.ok) info = { ...info, ...(await r.json()) };
@@ -65,12 +65,12 @@ async function loadModel() {
     live = new LiveClassifier(classes, { confThreshold: threshold });
     buildBars();
     buildBins();
-    setStatus(info.label, info.demo ? "demo" : "ready");
-    if (info.demo) el.status.title = "Placeholder model. The team's trained model replaces it before the competition.";
+    setStatus(String(info.label).toLowerCase(), info.demo ? "demo" : "ready");
+    if (info.demo) el.status.title = "placeholder model, the real one is still training";
     el.startCam.disabled = false;
   } catch (err) {
     console.error(err);
-    setStatus(err.missing ? "No model deployed" : "Model failed to load", "error");
+    setStatus(err.missing ? "no model yet" : "model didn't load, try refreshing", "error");
     if (err.missing) el.modelMissing.hidden = false;
   }
 }
@@ -115,8 +115,8 @@ async function startCamera(deviceId) {
     });
   } catch (err) {
     toast(err.name === "NotAllowedError"
-      ? "Camera blocked. Allow camera access for this site, then try again."
-      : "Couldn't open the camera. Is another app using it?", { ms: 6000 });
+      ? "camera blocked. allow camera access for this site and try again"
+      : "couldn't open the camera. is another app using it?", { ms: 6000 });
     return;
   }
   el.video.srcObject = stream;
@@ -274,15 +274,15 @@ function renderPrediction(probs, label, conf, isLive) {
     $(`pct-${c}`).textContent = pct(p);
   });
   const confident = conf >= threshold;
-  el.predLabel.textContent = confident ? label : "Not sure";
+  el.predLabel.textContent = confident ? label : "hmm, not sure";
   el.predLabel.classList.toggle("unsure", !confident);
   el.predLabel.style.color = confident ? COLORS[label] : "";
   if (!confident) {
-    el.predStatus.textContent = `Maybe ${label}, ${pct(conf)}. Needs ${pct(threshold)}.`;
+    el.predStatus.textContent = `maybe ${label}? only ${pct(conf)} sure, needs ${pct(threshold)}`;
   } else if (isLive && live.armed) {
-    el.predStatus.textContent = `${pct(conf)} sure · holding ${Math.min(live.streak, live.stableNeeded)} of ${live.stableNeeded}`;
+    el.predStatus.textContent = `${pct(conf)} sure · hold still… ${Math.min(live.streak, live.stableNeeded)}/${live.stableNeeded}`;
   } else if (isLive) {
-    el.predStatus.textContent = `${pct(conf)} sure · sorted, remove the item for the next one`;
+    el.predStatus.textContent = `${pct(conf)} sure · sorted! take it away for the next one`;
   } else {
     el.predStatus.textContent = `${pct(conf)} sure`;
   }
@@ -304,7 +304,7 @@ function recordSort(label, conf, bin) {
   li.innerHTML = `<span class="what"><span class="sw" style="background:${color}"></span><b>${unsure ? "unsure" : label}</b></span>
     <span class="meta">${pct(conf)} · ${time}</span>`;
   el.log.prepend(li);
-  toast(unsure ? "Not sure, set aside for a person" : `Sorted to ${binLabel(bin)}`, { color, sub: pct(conf) });
+  toast(unsure ? "not sure, setting it aside for a human" : `sorted into ${binLabel(bin)}`, { color, sub: pct(conf) });
 }
 
 // Sonner-style toast: mount, then flip data-mounted on the next frame so the
@@ -325,7 +325,7 @@ function toast(text, { color = "#171717", sub = "", ms = 2200 } = {}) {
 }
 
 function resetLog() {
-  el.log.innerHTML = '<li class="empty-row">Nothing sorted yet</li>';
+  el.log.innerHTML = '<li class="empty-row">nothing sorted yet</li>';
   Object.keys(counts).forEach((k) => (counts[k] = 0));
   el.bins.querySelectorAll(".count").forEach((n) => (n.textContent = "0"));
 }
@@ -347,7 +347,7 @@ el.startCam.addEventListener("click", () => startCamera());
 el.stopBtn.addEventListener("click", stopAll);
 el.cameraSelect.addEventListener("change", () => startCamera(el.cameraSelect.value));
 el.videoFile.addEventListener("change", (e) => {
-  if (!session) return toast("The model is still loading");
+  if (!session) return toast("hang on, the model is still loading");
   if (e.target.files[0]) startVideoFile(e.target.files[0]);
 });
 el.photoFile.addEventListener("change", (e) => classifyPhoto(e.target.files[0]));
