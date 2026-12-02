@@ -1,7 +1,7 @@
 // Service worker: lets the installed app open and run offline.
 // Network first, so a new deploy (new model, new code) shows up as soon as
 // the app is online. The cache is only the fallback.
-const CACHE = "sorter-v2";
+const CACHE = "sorter-v3";
 const SHELL = ["./", "index.html", "style.css", "app.js", "logic.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const RUNTIME_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"]; // ONNX Runtime Web
 

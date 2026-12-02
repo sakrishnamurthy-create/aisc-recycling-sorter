@@ -49,13 +49,13 @@ def main():
 
     # model-info.json: what the website shows about this model, taken from
     # the training history train.py saved next to the checkpoint.
-    info = {"label": "Model ready", "demo": False}
+    info = {"label": "Model loaded", "demo": False}
     hist_path = args.model.with_suffix(".history.json")
     if hist_path.exists():
         hist = json.loads(hist_path.read_text())
         acc = hist.get("test_acc_tta", hist.get("test_acc"))
         if acc is not None:
-            info["label"] = f"Model ready · {acc:.0%} test accuracy"
+            info["label"] = f"Model loaded ({acc:.0%} on our test set)"
         if hist.get("pretrained") is False or (acc is not None and acc < 0.85):
             info["demo"] = True
     if args.label:
