@@ -25,7 +25,9 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from torchvision import datasets, models, transforms
+from torchvision import datasets, transforms
+
+import archs
 
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]  # ImageNet stats
 
@@ -71,19 +73,18 @@ def build_dataloaders(data_dir: Path, batch_size: int, img_size: int = 224, work
     )
 
 
-def build_model(num_classes: int, device: torch.device):
+def build_model(arch: str, num_classes: int, device: torch.device):
     try:
-        model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.IMAGENET1K_V2)
+        model = archs.create(arch, num_classes, pretrained=True)
         pretrained = True
     except Exception as e:
         # Some sandboxed/offline environments block download.pytorch.org.
         # Fall back to training from scratch rather than failing outright.
         # On an unrestricted machine the pretrained path above will work.
         print(f"Could not download pretrained weights ({e}); training from scratch instead.")
-        model = models.mobilenet_v2(weights=None)
+        model = archs.create(arch, num_classes, pretrained=False)
         pretrained = False
 
-    model.classifier[1] = nn.Linear(model.last_channel, num_classes)
     if pretrained:
         for param in model.features.parameters():
             param.requires_grad = False
@@ -148,7 +149,7 @@ def evaluate_detailed(model, loader, classes, device, tta: bool):
 
 
 def train_stage(name, model, loaders, criterion, optimizer, scheduler, epochs, device,
-                state, out_path, classes, history):
+                state, out_path, classes, history, arch):
     train_loader, val_loader = loaders
     for epoch in range(1, epochs + 1):
         t0 = time.time()
@@ -168,25 +169,27 @@ def train_stage(name, model, loaders, criterion, optimizer, scheduler, epochs, d
         # Best = highest val accuracy, ties broken by lower val loss.
         if (val_acc, -val_loss) > (state["best_acc"], -state["best_loss"]):
             state["best_acc"], state["best_loss"] = val_acc, val_loss
-            torch.save({"model_state": model.state_dict(), "classes": classes}, out_path)
+            torch.save({"model_state": model.state_dict(), "classes": classes, "arch": arch}, out_path)
             print(f"  -> new best (val acc {val_acc:.3f}), saved to {out_path}")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data", type=Path)
+    ap.add_argument("--arch", default="mobilenet_v2", choices=sorted(archs.ARCHS))
+    ap.add_argument("--seed", default=0, type=int)
     ap.add_argument("--epochs", default=10, type=int, help="stage 1 (head only) epochs")
     ap.add_argument("--finetune-epochs", default=8, type=int,
                     help="stage 2 epochs with the last blocks unfrozen (0 to skip)")
     ap.add_argument("--unfreeze-blocks", default=4, type=int,
-                    help="how many of MobileNetV2's last feature blocks to fine-tune")
+                    help="how many of the last feature blocks to fine-tune (large number = all)")
     ap.add_argument("--batch-size", default=32, type=int)
     ap.add_argument("--lr", default=1e-3, type=float)
     ap.add_argument("--workers", default=2, type=int)
     ap.add_argument("--out", default="models/classifier.pt", type=Path)
     args = ap.parse_args()
 
-    torch.manual_seed(0)
+    torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available()
                           else "mps" if torch.backends.mps.is_available() else "cpu")
     print(f"Using device: {device}")
@@ -194,7 +197,8 @@ def main():
     train_loader, val_loader, test_loader, classes = build_dataloaders(
         args.data, args.batch_size, workers=args.workers
     )
-    model, pretrained = build_model(len(classes), device)
+    model, pretrained = build_model(args.arch, len(classes), device)
+    print(f"Architecture: {args.arch}")
     # Label smoothing keeps the model from becoming overconfident on a small
     # dataset, which also makes the live demo's confidence numbers more honest.
     criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
@@ -208,7 +212,7 @@ def main():
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, patience=2)
     train_stage("head" if pretrained else "scratch", model, loaders, criterion, opt, sched,
-                args.epochs, device, state, args.out, classes, history)
+                args.epochs, device, state, args.out, classes, history, args.arch)
 
     # Stage 2: fine-tune the last blocks, starting from the best stage 1 weights.
     if pretrained and args.finetune_epochs > 0:
@@ -221,7 +225,7 @@ def main():
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.finetune_epochs)
         print(f"\nStage 2: fine-tuning last {args.unfreeze_blocks} blocks at lr {ft_lr:g}")
         train_stage("finetune", model, loaders, criterion, opt, sched,
-                    args.finetune_epochs, device, state, args.out, classes, history)
+                    args.finetune_epochs, device, state, args.out, classes, history, args.arch)
 
     # Final held-out test evaluation using the best checkpoint.
     model.load_state_dict(torch.load(args.out, map_location=device)["model_state"])
@@ -243,7 +247,7 @@ def main():
               "Re-run on a machine that can reach download.pytorch.org for the real number.")
 
     with open(args.out.with_suffix(".history.json"), "w") as f:
-        json.dump({"history": history, "pretrained": pretrained, "test_acc": test_acc,
+        json.dump({"arch": args.arch, "best_val_acc": state["best_acc"], "history": history, "pretrained": pretrained, "test_acc": test_acc,
                    "test_acc_tta": tta_acc, "per_class": per_class,
                    "confusion": confusion, "classes": classes}, f, indent=2)
 

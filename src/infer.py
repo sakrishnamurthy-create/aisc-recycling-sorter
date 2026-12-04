@@ -36,8 +36,9 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from torchvision import models, transforms
+from torchvision import transforms
 
+import archs
 from sorter_sim import SimulatedSorter
 
 IMG_SIZE = 224
@@ -56,8 +57,7 @@ eval_tfms = transforms.Compose(
 def load_model(model_path: Path, device: torch.device):
     ckpt = torch.load(model_path, map_location=device)
     classes = ckpt["classes"]
-    model = models.mobilenet_v2(weights=None)
-    model.classifier[1] = torch.nn.Linear(model.last_channel, len(classes))
+    model = archs.create(ckpt.get("arch", "mobilenet_v2"), len(classes), pretrained=False)
     model.load_state_dict(ckpt["model_state"])
     model.to(device).eval()
     return model, classes
